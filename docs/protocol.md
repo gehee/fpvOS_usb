@@ -102,11 +102,16 @@ and `-`. A real AR8030 on USB has no such string.
 | Board id | Unit | Its AR8030 on | Open8030 profile | Bridge mode |
 |---|---|---|---|---|
 | `p1-air` | BETAFPV P1 Air (AR9311) | SDIO | `p1-air.c`, made by fpvOS from P1_SKY 1.0.44's radio image | yes |
-| `ascent-vrx` | Caddx Ascent VRX (AR9311) | SDIO | `ascent-vrx.c` (fpvOS `vendor/open8030`) | not yet |
+| `ascent-vrx` | Caddx Ascent VRX (AR9311) | SDIO | `ascent-vrx.c` (fpvOS `vendor/open8030`) | yes, until it restarts |
 | `ascent-lite` | Caddx Ascent Lite air (Hi3516CV610, board 482) | SDIO | `ascent-lite-plus.c` (one image for both) | yes (as the Lite+) |
 | `ascent-lite-plus` | Caddx Ascent Lite+ air (board 472) | SDIO | `ascent-lite-plus.c` | yes |
 | `ascent-vrx-pro` | Caddx VRX Pro goggle (RK3568) | USB | `ascent-vrx-pro.c` | yes |
 | `steadyview` | Skyzone SteadyView Digital ground (AR9311) | SDIO | `steadyview-vrx.c` | not yet |
+| `skyzone-steadydigital` | Skyzone SteadyDigital ground (AR9311) | SDIO | `skyzone-steadydigital.c` | yes, kept across restarts |
+| `p1-goggles` | BETAFPV VR04 HD goggles (AR9311, fpvOS's p1-gnd image) | SDIO | `betafpv-p1-goggle.c` | yes, until it restarts |
+| `p1-goggles-pro` | BETAFPV VR04 HD Pro goggles (p1-gnd image) | SDIO | `betafpv-p1-goggle.c` | yes, until it restarts |
+| `p1-nano-vrx` | BETAFPV P1 HD VRX, Standard or Nano (p1-gnd image) | SDIO | `betafpv-p1-nano-vrx.c` | yes, until it restarts |
+| `p1-gnd` | a P1 ground unit whose kind fpvOS did not tell | SDIO | none | yes, until it restarts |
 
 The id names the board, not the firmware: two boards may share a profile and
 still differ in config (power tables, role). Ids are never reused; a new
