@@ -102,6 +102,7 @@ and `-`. A real AR8030 on USB has no such string.
 | Board id | Unit | Its AR8030 on | Open8030 profile | Bridge mode |
 |---|---|---|---|---|
 | `p1-air` | BETAFPV P1 Air (AR9311) | SDIO | `p1-air.c`, made by fpvOS from P1_SKY 1.0.44's radio image | yes |
+| `draco-air` | HGLRC Draco A2 Pro Air (AR9311) | SDIO | `draco_air_pro.c` (fpvOS `br-external/board/draco-air/open8030-profile`) | yes |
 | `ascent-vrx` | Caddx Ascent VRX (AR9311) | SDIO | `ascent-vrx.c` (fpvOS `vendor/open8030`) | yes, until it restarts |
 | `ascent-lite` | Caddx Ascent Lite air (Hi3516CV610, board 482) | SDIO | `ascent-lite-plus.c` (one image for both) | yes (as the Lite+) |
 | `ascent-lite-plus` | Caddx Ascent Lite+ air (board 472) | SDIO | `ascent-lite-plus.c` | yes |

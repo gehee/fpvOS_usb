@@ -27,6 +27,7 @@ repository as the `fpvos-usb` package.
 | Board | State |
 |---|---|
 | BETAFPV P1 Air (AR9311, fpvOS's own 6.18 kernel) | built; not yet run on a unit |
+| HGLRC Draco A2 Pro Air (AR9311, fpvOS's own 6.18 kernel) | `draco-air`: the P1 Air's hooks; installs over its serial port reported on a unit by the contributor, bridge mode not yet run on one |
 | Ascent VRX (AR9311) | `ascent-vrx`: the SteadyDigital's hooks (same SoC, kernel and radio sequencer); built, not yet run on a unit |
 | BETAFPV P1 ground units (AR9311, fpvOS's p1-gnd image) | `p1-gnd`: the same hooks; its board id set at boot from the unit (goggles, goggles Pro, Nano VRX); built, not yet run on a unit |
 | Ascent Lite/Lite+ air (Hi3516CV610, stock kernel) | `ascent-lite`, `ascent-lite-plus`: stock's ACM gadget, FunctionFS as a module fpvOS builds; normal, bridge (host upload, frames both ways) and back without a reboot verified on a Lite+; the chip reset by its GPIO7_3; bridge mode kept across reboots (SAVED_MODE in the app volume) |
