@@ -1,0 +1,11 @@
+#!/bin/sh
+# The SoC's temperature, degrees C: the Hi3516CV610's own sensor, the register
+# and formula of stock's temp_measure.sh and of kestrel-air's heat protection.
+# For the bridge's heat guard and the host's reading. A sensor that is off
+# reads 0, which is -66 C: fpvos-usb takes that for no reading.
+set -eu
+raw=$(( $(devmem 0x1102a008) & 0x3ff ))
+t=$(( (raw - 127) * 1650 / 784 - 400 ))         # tenths
+sign=
+[ "$t" -ge 0 ] || { sign=-; t=$((-t)); }
+echo "$sign$((t / 10)).$((t % 10))"

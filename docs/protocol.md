@@ -141,3 +141,42 @@ To leave bridge mode, send `normal`: the unit's own firmware and config go
 back into its chip, without a reboot. A failed bridge brings the USB network
 back by itself (with its log in `/run/fpvos-usb/bridge.log`), still in bridge
 mode until `normal`.
+
+## Heat guard
+
+In bridge mode the unit's own software is stopped, and with it whatever
+watched its temperature and limited its power: the host sets the radio's
+power, up to what the board's config allows (4 W on the GT Pro). So the
+bridge watches the temperature itself, on every board. Each has a
+`temperature` hook (the SoC's sensor, the one the unit's own heat protection
+reads; the AR8030 has none of its own) and `HEAT_LIMIT_C` in its settings,
+100 C on all of them:
+
+- `bridge` is refused when the unit is within 10 C of the limit, or has no
+  reading. The reply's text says which ("too hot for bridge mode: 91 C, it
+  starts under 90 C").
+- From then on the bridge reads the temperature every 2 s, in the boot ROM
+  stage too. At the limit, or after 30 s without a reading, the unit does
+  what `normal` does, by itself: the bridge leaves the bus, the unit's own
+  firmware goes back into its chip and its own software starts again, with
+  its heat protection. The saved mode is cleared, so the next boot is normal.
+  The reason is in `/run/fpvos-usb/guard` and in the bridge's log.
+- A bridge that failed stays running for the guard alone, until `normal`.
+
+The host sees the serial port's mode text go from "bridge mode" to "normal
+mode", and the AR8030 leave the bus. It can go back to bridge mode once the
+unit is 10 C under the limit.
+
+## Temperature
+
+The bridge answers one control request of its own, in the boot ROM stage and
+with the running chip, so the host can see the limit coming:
+
+| bmRequestType | bRequest | wValue, wIndex | wLength | Data |
+|---|---|---|---|---|
+| 0xc0 (vendor, device to host, device) | 0x54 | 0 | 8 | the temperature, then the limit (0: none): two s32, little-endian, millidegrees C |
+
+A shorter read (4 bytes or more) gets the temperature alone. The request
+stalls while the unit has no reading, and on a bridge from before the guard
+(which refuses every request to the running chip). The reading is at most 2 s
+old. On the unit, `fpvos-usb temperature` prints the same.

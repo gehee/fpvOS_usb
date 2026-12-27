@@ -71,6 +71,13 @@ int conf_load(struct conf *c)
 		else if (!strcmp(k, "USB_SERIAL")) set(c->serial, v);
 		else if (!strcmp(k, "PRODUCT")) set(c->product, v);
 		else if (!strcmp(k, "SAVED_MODE")) set(c->saved, v);
+		else if (!strcmp(k, "HEAT_LIMIT_C")) {
+			char n[64];
+			set(n, v);
+			int limit = atoi(n);
+			/* a limit nobody meant is no limit at all: refused below */
+			c->heat_limit_c = limit >= 1 && limit <= 150 ? limit : -1;
+		}
 		else if (!strcmp(k, "BOARD")) {
 			char b[64];
 			set(b, v);
@@ -83,6 +90,10 @@ int conf_load(struct conf *c)
 	if (!c->gadget[0] || !c->udc[0] || !c->keep[0] || strchr(c->gadget, '/') ||
 	    strchr(c->keep, '/') || strstr(c->gadget, "..") || strstr(c->keep, "..")) {
 		say("%s: GADGET, UDC and KEEP must be set, as plain names\n", path);
+		return -1;
+	}
+	if (c->heat_limit_c < 0) {
+		say("%s: HEAT_LIMIT_C must be 1 to 150 (degrees C)\n", path);
 		return -1;
 	}
 	if (!c->board[0]) {

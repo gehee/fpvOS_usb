@@ -52,11 +52,64 @@ rm -rf "$t/run"                 # a reboot: the RAM state is gone, the saved mod
 [ ! -e "$t/saved" ] && [ "$("$bin" saved)" = normal ] || fail "saved mode cleared"
 sed -i '/^SAVED_MODE=/d' "$t/conf"
 
+# A board with a heat limit: bridge mode does not start hot or without a
+# reading, and the bridge's guard leaves it at the limit, as `normal` does.
+rm -rf "$t/run" "$t/calls"
+echo "HEAT_LIMIT_C=100" >> "$t/conf"
+echo "SAVED_MODE=$t/saved" >> "$t/conf"
+st=0; "$bin" mode bridge 2>"$t/err" || st=$?
+[ "$st" = 1 ] && [ "$("$bin" mode)" = normal ] && grep -q "no temperature reading" "$t/err" ||
+	fail "a limit without a reading stays normal ($st): $(cat "$t/err")"
+[ ! -e "$t/calls" ] || fail "the radio was stopped for a bridge that did not start"
+[ "$(cat "$t/run/refused")" = "no temperature reading: bridge mode needs one" ] || fail "the reason is left for the updater"
+st=0; "$bin" temperature > /dev/null 2>&1 || st=$?
+[ "$st" = 1 ] || fail "temperature without a hook says so ($st)"
+temp() { printf '#!/bin/sh\n%s\n' "$1" > "$t/libexec/temperature"; chmod +x "$t/libexec/temperature"; }
+temp 'echo 91'
+st=0; "$bin" mode bridge 2>"$t/err" || st=$?
+[ "$st" = 1 ] && [ "$("$bin" mode)" = normal ] && grep -q "too hot for bridge mode: 91 C, it starts under 90 C" "$t/err" ||
+	fail "within the margin of the limit stays normal ($st): $(cat "$t/err")"
+temp 'exit 3'
+st=0; "$bin" mode bridge 2>/dev/null || st=$?
+[ "$st" = 1 ] || fail "a hook that fails is no reading ($st)"
+temp 'echo warm'
+st=0; "$bin" mode bridge 2>/dev/null || st=$?
+[ "$st" = 1 ] || fail "a hook that prints no number is no reading ($st)"
+temp 'sleep 30; echo 40'
+st=0; "$bin" mode bridge 2>/dev/null || st=$?
+[ "$st" = 1 ] || fail "a hook that hangs is no reading ($st)"
+[ ! -e "$t/calls" ] && [ ! -e "$t/saved" ] || fail "nothing stopped or saved by a bridge that did not start"
+[ "$(cat "$t/run/refused")" = "no temperature reading: bridge mode needs one" ] || fail "the reason for the updater: $(cat "$t/run/refused")"
+temp 'echo 61.5'
+[ "$("$bin" temperature)" = "61.5 C, bridge mode ends at 100 C" ] || fail "temperature: $("$bin" temperature)"
+"$bin" mode bridge || fail "bridge starts under the limit"
+wait_for bridge
+[ "$(cat "$t/saved")" = bridge ] || fail "bridge saved (heat limit)"
+[ ! -e "$t/run/refused" ] || fail "no reason left once bridge mode starts"
+# cool: the guard goes on watching
+"$bin" guard > "$t/guard.log" 2>&1 &
+guard=$!
+sleep 1
+kill -0 $guard 2>/dev/null || fail "the guard left bridge mode at 61.5 C: $(cat "$t/guard.log")"
+[ "$(tail -n1 "$t/calls")" = bridge ] || fail "nothing started while cool: $(cat "$t/calls")"
+kill $guard; wait $guard 2>/dev/null || true
+# hot: out of bridge mode, and not into it again at the next boot
+temp 'echo 101'
+"$bin" guard > "$t/guard.log" 2>&1 || fail "the guard ends once it has left bridge mode"
+grep -q "guard: 101 C, the limit is 100 C: leaving bridge mode" "$t/guard.log" || fail "the guard says why: $(cat "$t/guard.log")"
+[ "$(cat "$t/run/guard")" = "101 C, the limit is 100 C" ] || fail "the reason is left in the run directory"
+[ ! -e "$t/saved" ] && [ "$("$bin" saved)" = normal ] || fail "the guard clears the saved mode"
+wait_for unbridge
+[ "$(tail -n1 "$t/calls")" = unbridge ] || fail "the guard starts the way back: $(cat "$t/calls")"
+rm -f "$t/libexec/temperature"
+sed -i '/^HEAT_LIMIT_C=/d;/^SAVED_MODE=/d' "$t/conf"
+
 # A radio-stop that fails keeps the unit in normal mode.
 rm -rf "$t/run" "$t/calls"
-printf '#!/bin/sh\nexit 1\n' > "$t/libexec/radio-stop"
+printf '#!/bin/sh\necho "no radio here" > "$FPVOS_USB_REFUSED"\nexit 1\n' > "$t/libexec/radio-stop"
 st=0; "$bin" mode bridge 2>/dev/null || st=$?
 [ "$st" = 1 ] && [ "$("$bin" mode)" = normal ] || fail "radio-stop failure stays normal"
+[ "$(cat "$t/run/refused")" = "no radio here" ] || fail "radio-stop's own reason is left for the updater"
 
 # Bad names never become paths.
 printf 'GADGET=../x\nUDC=u\nKEEP=acm.usb0\nBOARD=p1-air\n' > "$t/conf"
@@ -86,6 +139,26 @@ grep -q 'ecm.usb0 unlinked' "$t/bridge.log" || fail "the network was taken away 
 [ "$(cat "$g/UDC")" = 8000000.usb ] || fail "bound again"
 [ "$(cat "$g/idVendor"):$(cat "$g/idProduct")" = 0x1d6b:0x0104 ] || fail "own identity back"
 [ "$(cat "$g/strings/0x409/product")" = "P1 Air development network" ] || fail "own product back"
+
+# With a heat limit a bridge that failed stays, for its guard: the chip may be
+# running the host's firmware all the same. Hot, it leaves bridge mode.
+echo "HEAT_LIMIT_C=100" >> "$t/conf"
+temp 'echo 50'
+: > "$t/calls"
+"$bin" bridge > "$t/bridge.log" 2>&1 &
+held=$!
+sleep 1
+kill -0 $held 2>/dev/null || fail "a failed bridge with a heat limit stays: $(cat "$t/bridge.log")"
+grep -q 'guard: still watching the temperature' "$t/bridge.log" || fail "it says it stays: $(cat "$t/bridge.log")"
+[ "$(cat "$g/UDC")" = 8000000.usb ] && [ "$(ls "$g/configs/c.1" | tr '\n' ' ')" = "acm.usb0 ecm.usb0 " ] ||
+	fail "the unit's own USB set is back while it stays"
+[ ! -s "$t/calls" ] || fail "nothing started while cool: $(cat "$t/calls")"
+temp 'echo 120'
+wait_for unbridge; wait_for unbridge
+[ "$(cat "$t/calls")" = unbridge ] || fail "the held bridge's guard starts the way back: $(cat "$t/calls") $(cat "$t/bridge.log")"
+kill $held; wait $held 2>/dev/null || true
+rm -f "$t/libexec/temperature" "$t/run/guard"
+sed -i '/^HEAT_LIMIT_C=/d' "$t/conf"
 
 # The way back, as the bridge leaves things: the network unlinked, FunctionFS
 # linked, the bridge's identity; the saved USB set in the run directory.

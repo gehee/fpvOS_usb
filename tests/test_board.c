@@ -53,6 +53,11 @@ int main(void)
 	CHECK(!strcmp(bridge_product(&c, "AR8030"), "AR8030"));
 	CHECK(load("GADGET=acm\nUDC=u\nKEEP=acm.0\nBOARD=ascent-lite-plus\nPRODUCT=\"Ascent Lite+ Air Unit - fpvOS\"\n", &c) == 0);
 	CHECK(!strcmp(bridge_product(&c, "AR8030"), "Ascent Lite+ Air Unit - fpvOS [bridge]"));
+	CHECK(c.heat_limit_c == 0);
+	CHECK(load("GADGET=fpvos\nUDC=u\nKEEP=acm.gs0\nBOARD=ascent-gt-pro\nHEAT_LIMIT_C=100\n", &c) == 0 && c.heat_limit_c == 100);
+	CHECK(load("GADGET=fpvos\nUDC=u\nKEEP=acm.gs0\nBOARD=ascent-gt-pro\nHEAT_LIMIT_C=hot\n", &c) == -1);
+	CHECK(load("GADGET=fpvos\nUDC=u\nKEEP=acm.gs0\nBOARD=ascent-gt-pro\nHEAT_LIMIT_C=0\n", &c) == -1);
+	CHECK(load("GADGET=fpvos\nUDC=u\nKEEP=acm.gs0\nBOARD=ascent-gt-pro\nHEAT_LIMIT_C=400\n", &c) == -1);
 	CHECK(load("GADGET=fpvos\nUDC=u\nKEEP=acm.usb0\n", &c) == -1);
 	CHECK(load("GADGET=fpvos\nUDC=u\nKEEP=acm.usb0\nBOARD=P1 Air\n", &c) == -1);
 	DONE();

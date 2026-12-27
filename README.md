@@ -11,8 +11,12 @@ the USB network (normal and update modes) or the unit's own AR8030 radio chip
   `/etc/default/fpvos-usb`, with the board id the host picks firmware by) and
   the hooks in `/usr/libexec/fpvos-usb/`: `radio-stop` (stops whatever uses
   the radio), `chip-load DIR IMAGE [CONFIG]` (loads the unit's AR8030 with an
-  image: the host's in bridge mode) and `radio-start` (the way back: the
-  unit's own firmware in its chip, then what uses it).
+  image: the host's in bridge mode), `radio-start` (the way back: the
+  unit's own firmware in its chip, then what uses it) and `temperature`
+  (prints the SoC's temperature in degrees C). With `HEAT_LIMIT_C` in the
+  settings the bridge ends itself at that temperature and gives the host
+  the reading: the heat guard, on every board
+  ([docs/protocol.md](docs/protocol.md), "Heat guard").
   An image runs `fpvos-usb shutdown` before its own USB gadget goes down at
   shutdown: unbinding the gadget under the bridge's endpoints hangs the
   reboot.
@@ -43,8 +47,10 @@ make CROSS_COMPILE=aarch64-buildroot-linux-musl-
 make test
 ```
 
-The tests run on the host: the boot ROM upload put back together, the frame
-scanner, and the mode changes and gadget edits against a fake configfs tree.
+The tests run on the host (Linux: they use its USB headers): the boot ROM
+upload put back together, the frame scanner, the heat guard, every board's
+settings and hooks, and the mode changes and gadget edits against a fake
+configfs tree.
 
 ## License
 

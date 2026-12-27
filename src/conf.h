@@ -16,6 +16,8 @@ struct conf {
 	char saved[64];         /* SAVED_MODE: a file on persistent storage that keeps
 	                         * bridge mode across reboots, until `mode normal`;
 	                         * none: every boot is normal */
+	int heat_limit_c;       /* HEAT_LIMIT_C: bridge mode ends by itself at this
+	                         * temperature (guard.h); 0, none */
 };
 
 /* A board id: 1-31 of a-z, 0-9 and '-', starting with a letter or digit. */

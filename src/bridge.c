@@ -13,6 +13,10 @@
 //      bulk endpoint each way carrying the host protocol's frames to and from
 //      CHIP_DEV unchanged.
 //
+// In both the boot ROM and the running chip a vendor control read (TEMP_REQ)
+// gives the unit's temperature, on a board that has a reading (guard.h), and
+// on a board with a heat limit the bridge ends itself there.
+//
 // RAM only: nothing is written to flash. The uploaded image is the host's
 // choice and is used as is: it has to be a build the chip can run over SDIO.
 #include <errno.h>
@@ -32,6 +36,7 @@
 #include "conf.h"
 #include "frame.h"
 #include "gadget.h"
+#include "guard.h"
 #include "log.h"
 #include "rom.h"
 #include "usbdesc.h"
@@ -140,6 +145,26 @@ static void ep0_stall(const struct usb_ctrlrequest *c)
 	}
 }
 
+/* The temperature request: answered, or refused when there is no reading.
+ * 0: not that request. */
+static int temp_request(const struct usb_ctrlrequest *s)
+{
+	uint8_t reply[TEMP_REPLY_MAX];
+	int32_t mc, limit_mc;
+	uint16_t wlen = le16toh(s->wLength);
+	if (s->bRequestType != (USB_DIR_IN | USB_TYPE_VENDOR | USB_RECIP_DEVICE) || s->bRequest != TEMP_REQ)
+		return 0;
+	if (wlen < 4 || !guard_reading(&mc, &limit_mc)) {
+		ep0_stall(s);
+		return 1;
+	}
+	/* whole numbers only: the reading alone to a host that asks for less */
+	size_t n = temperature_reply(reply, mc, limit_mc);
+	if (write(ep0, reply, wlen < n ? 4 : n) < 0)
+		say("temperature reply: %s\n", strerror(errno));
+	return 1;
+}
+
 static const char *ev_name(int t)
 {
 	static const char *n[] = { "BIND", "UNBIND", "ENABLE", "DISABLE", "SETUP", "SUSPEND", "RESUME" };
@@ -180,6 +205,8 @@ static int run_rom(const struct conf *c, const char *image)
 		}
 		const struct usb_ctrlrequest *s = &ev.u.setup;
 		uint16_t wlen = le16toh(s->wLength);
+		if (temp_request(s))
+			continue;
 		if (s->bRequestType != (USB_DIR_OUT | USB_TYPE_VENDOR | USB_RECIP_DEVICE) ||
 		    s->bRequest != ROM_REQ || wlen > sizeof(buf)) {
 			say("rom: request type 0x%02x req 0x%02x len %u refused\n",
@@ -349,6 +376,8 @@ static int run_chip(const struct conf *c)
 		}
 		if (ev.type == FUNCTIONFS_SETUP) {
 			const struct usb_ctrlrequest *s = &ev.u.setup;
+			if (temp_request(s))
+				continue;
 			say("run: request type 0x%02x req 0x%02x refused\n", s->bRequestType, s->bRequest);
 			ep0_stall(s);
 		} else {
@@ -377,6 +406,7 @@ static int failed(const struct conf *c, const struct gadget_saved *saved)
 		say("bridge: the USB network could not be put back\n");
 	gadget_bind(c);
 	say("bridge: failed; the unit's own USB set is back (normal reboots it)\n");
+	guard_hold();
 	return 1;
 }
 
@@ -385,7 +415,7 @@ static void run_file(char *out, size_t size, const char *name)
 	snprintf(out, size, "%s/%s", run_dir(), name);
 }
 
-int bridge_main(const struct conf *c)
+int bridge_main(const struct conf *c, int (*leave)(const struct conf *c))
 {
 	struct gadget_saved saved = {0};
 	char path[300];
@@ -401,6 +431,7 @@ int bridge_main(const struct conf *c)
 		fprintf(pid, "%d\n", (int)getpid());
 		fclose(pid);
 	}
+	guard_start(c, leave);
 	gadget_save(c, &saved);
 	if (gadget_unbind(c) || gadget_only_keep(c, &saved))
 		return failed(c, &saved);

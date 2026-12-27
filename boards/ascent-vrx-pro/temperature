@@ -1,0 +1,8 @@
+#!/bin/sh
+# The SoC's temperature, degrees C: the RK3568's thermal zone (millidegrees),
+# the one the goggle shows. For the bridge's heat guard and the host's reading.
+set -eu
+t=$(cat /sys/class/thermal/thermal_zone0/temp)
+sign=
+[ "$t" -ge 0 ] || { sign=-; t=$((-t)); }
+echo "$sign$((t / 1000)).$((t % 1000 / 100))"

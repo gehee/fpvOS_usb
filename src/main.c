@@ -20,6 +20,11 @@
 //   fpvos-usb shutdown         before the image's USB gadget goes down at
 //                              shutdown: stop the bridge first, or unbinding
 //                              the gadget under its endpoints hangs the reboot
+//   fpvos-usb temperature      the board's temperature hook's reading and the
+//                              limit bridge mode ends at (guard.h); exit 1
+//                              when the board has no reading
+//   fpvos-usb guard            the bridge's heat guard alone, until it leaves
+//                              bridge mode (tests, and trying a board's hook)
 //
 // Update mode is the updater's own (its clean mode): not handled here.
 #include <errno.h>
@@ -33,9 +38,10 @@
 #include <unistd.h>
 
 #include "conf.h"
+#include "guard.h"
 #include "log.h"
 
-int bridge_main(const struct conf *c);
+int bridge_main(const struct conf *c, int (*leave)(const struct conf *c));
 int unbridge_main(const struct conf *c, int (*hook)(const char *name));
 
 static double t0;
@@ -169,6 +175,36 @@ static int start(const char *what)
 	_exit(127);
 }
 
+/* Why bridge mode did not start, one line of at most 63 characters, where the
+ * updater finds it for its reply; none: forgotten. radio-stop may write its
+ * own reason there (FPVOS_USB_REFUSED names the file). */
+static void refused(const char *why)
+{
+	char path[300];
+	snprintf(path, sizeof(path), "%s/refused", run_dir());
+	mkdir(run_dir(), 0700);
+	if (!why) {
+		unlink(path);
+		setenv("FPVOS_USB_REFUSED", path, 1);
+		return;
+	}
+	FILE *f = fopen(path, "w");
+	if (!f)
+		return;
+	fprintf(f, "%.63s\n", why);
+	fclose(f);
+}
+
+/* From bridge to normal, as the host's `normal` and the heat guard ask for it.
+ * Not saved any more even if the way back fails: the reboot it falls back to
+ * then comes up normal. */
+static int leave_bridge(const struct conf *c)
+{
+	if (saved_set(c, 0))
+		return 1;
+	return start("unbridge") ? 10 : 0;
+}
+
 static int mode_main(int argc, char **argv)
 {
 	char now[32];
@@ -179,12 +215,12 @@ static int mode_main(int argc, char **argv)
 	}
 	const char *want = argv[2];
 	if (!strcmp(want, "normal")) {
-		/* Not saved any more even if the way back fails: the reboot it
-		 * falls back to then comes up normal. */
 		struct conf c;
-		if (!conf_load(&c) && saved_set(&c, 0))
-			return 1;
-		return strcmp(now, "bridge") ? 0 : (start("unbridge") ? 10 : 0);
+		if (conf_load(&c))      /* no settings: nothing saved to clear */
+			return strcmp(now, "bridge") ? 0 : (start("unbridge") ? 10 : 0);
+		if (strcmp(now, "bridge"))
+			return saved_set(&c, 0) ? 1 : 0;
+		return leave_bridge(&c);
 	}
 	if (strcmp(want, "bridge")) {
 		fprintf(stderr, "fpvos-usb: no mode %s here (normal, bridge)\n", want);
@@ -195,6 +231,15 @@ static int mode_main(int argc, char **argv)
 	struct conf c;
 	if (conf_load(&c))
 		return 1;
+	refused(NULL);
+	/* Nothing on the unit watches its temperature in bridge mode but the
+	 * bridge's own guard: not started hot, or without a reading. */
+	char why[128];
+	if (guard_may_enter(&c, why, sizeof(why))) {
+		fprintf(stderr, "fpvos-usb: %s; staying in normal mode\n", why);
+		refused(why);
+		return 1;
+	}
 	/* The radio is the host's from here: nothing on this unit may use it. */
 	if (hook("radio-stop")) {
 		fprintf(stderr, "fpvos-usb: radio-stop failed; staying in normal mode\n");
@@ -222,7 +267,27 @@ int main(int argc, char **argv)
 		struct conf c;
 		if (conf_load(&c))
 			return 1;
-		return bridge_main(&c);
+		return bridge_main(&c, leave_bridge);
+	}
+	if (argc == 2 && !strcmp(argv[1], "guard")) {
+		static struct conf c;
+		if (conf_load(&c))
+			return 1;
+		guard_start(&c, leave_bridge);
+		while (!guard_left())
+			usleep(100000);
+		return 0;
+	}
+	if (argc == 2 && !strcmp(argv[1], "temperature")) {
+		struct conf c;
+		int mc;
+		if (conf_load(&c) || temperature_read(&mc))
+			return 1;
+		printf("%d.%d C", mc / 1000, abs(mc % 1000) / 100);
+		if (c.heat_limit_c > 0)
+			printf(", bridge mode ends at %d C", c.heat_limit_c);
+		printf("\n");
+		return 0;
 	}
 	if (argc == 2 && !strcmp(argv[1], "unbridge")) {
 		struct conf c;
@@ -247,6 +312,6 @@ int main(int argc, char **argv)
 			return 1;
 		return mode_set("normal") ? 1 : 0;
 	}
-	fprintf(stderr, "usage: fpvos-usb mode [normal|bridge] | fpvos-usb saved | fpvos-usb bridge | fpvos-usb unbridge | fpvos-usb shutdown\n");
+	fprintf(stderr, "usage: fpvos-usb mode [normal|bridge] | fpvos-usb saved | fpvos-usb bridge | fpvos-usb unbridge | fpvos-usb shutdown | fpvos-usb temperature | fpvos-usb guard\n");
 	return 2;
 }
