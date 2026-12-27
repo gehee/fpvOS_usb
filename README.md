@@ -35,6 +35,7 @@ repository as the `fpvos-usb` package.
 | Ascent VRX (AR9311) | `ascent-vrx`: the SteadyDigital's hooks (same SoC, kernel and radio sequencer); built, not yet run on a unit |
 | BETAFPV P1 ground units (AR9311, fpvOS's p1-gnd image) | `p1-gnd`: the same hooks; its board id set at boot from the unit (goggles, goggles Pro, Nano VRX); built, not yet run on a unit |
 | Ascent Lite/Lite+ air (Hi3516CV610, stock kernel) | `ascent-lite`, `ascent-lite-plus`: stock's ACM gadget, FunctionFS as a module fpvOS builds; normal, bridge (host upload, frames both ways) and back without a reboot verified on a Lite+; the chip reset by its GPIO7_3; bridge mode kept across reboots (SAVED_MODE in the app volume) |
+| Ascent GT Pro 4W air (Hi3516CV610, the Lite's kernel, fpvOS on the bank stock is not on) | `ascent-gt-pro`: fpvOS's own gadget (the serial port alone, or the network alone), the Lite's chip-load; bridge only from a radio that started at this boot (a battery); built, not yet run on a unit |
 | VRX Pro goggle (RK3568, chip on USB) | built; normal, bridge and back verified on a unit, the chip loaded by its power GPIOs; no host upload tried yet |
 
 The stock P1 Air kernel (4.9.38) has no FunctionFS: bridge mode needs the

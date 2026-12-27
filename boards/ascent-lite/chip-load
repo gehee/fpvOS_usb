@@ -1,5 +1,6 @@
 #!/bin/sh
-# chip-load DIR IMAGE [CONFIG]: reload the Lite's AR8030 with IMAGE (from DIR)
+# chip-load DIR IMAGE [CONFIG]: reload the AR8030 of a Lite, a Lite+ or a GT
+# Pro (the same SoC, kernel, reset line and module path) with IMAGE (from DIR)
 # through arlink.ko: the image the host uploaded in bridge mode (its config
 # already in it), or on the way back the unit's own with its CONFIG.
 #

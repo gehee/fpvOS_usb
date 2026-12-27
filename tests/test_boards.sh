@@ -28,5 +28,5 @@ for b in boards/*/; do
 	[ "$out" = "55.0 C, bridge mode ends at $limit C" ] || fail "$id: $out"
 	n=$((n + 1))
 done
-[ "$n" -ge 8 ] || fail "only $n boards"
+[ "$n" -ge 9 ] || fail "only $n boards"
 echo "ok ($n boards)"

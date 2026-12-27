@@ -30,6 +30,7 @@ test: build/test_rom build/test_frame build/test_board build/test_guard build/fp
 	build/test_guard
 	sh tests/test_mode.sh build/fpvos-usb
 	sh tests/test_boards.sh build/fpvos-usb
+	sh tests/test_gt_pro.sh
 
 clean:
 	rm -rf fpvos-usb build
